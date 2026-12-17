@@ -24,6 +24,17 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
@@ -281,6 +292,7 @@ fun DatesRoot(activity: AppCompatActivity) {
     var privacyOpen by remember { mutableStateOf(false) }
     var pendingImport by remember { mutableStateOf<List<Entry>?>(null) }
     var pendingDeletePerson by remember { mutableStateOf<String?>(null) }
+    var profileOpen by remember { mutableStateOf(false) }
     var onboardingOpen by remember { mutableStateOf(!prefs.getBoolean("onboarded", false) && entries.isEmpty()) }
     val whatsNew = remember {
         // whats-new.txt holds one "## <version>" section per release; only the newest is shown.
@@ -378,7 +390,12 @@ fun DatesRoot(activity: AppCompatActivity) {
         Box(Modifier.fillMaxSize().background(p.bg)) {
             HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
                 when (page) {
-                    0 -> OverviewPage(entries, p, today, onAdd = { openNew() }, onOpen = { openEdit(it) })
+                    0 -> OverviewPage(
+                        entries, p, today,
+                        greeting = entries.firstOrNull { it.id == prefs.getString("self_id", null) }?.name,
+                        onAdd = { openNew() },
+                        onOpen = { openEdit(it) }
+                    )
                     1 -> DatesPage(entries, p, today, onAdd = { openNew() }, onOpen = { openEdit(it) })
                     else -> CalendarPage(entries, p, today, onAdd = { openNew() }, onOpen = { openEdit(it) })
                 }
@@ -452,6 +469,7 @@ fun DatesRoot(activity: AppCompatActivity) {
                                     importLauncher.launch(arrayOf("application/json", "*/*"))
                                 },
                                 onPeople = { settingsPage = SettingsPage.People },
+                                onProfile = { profileOpen = true },
                                 onAbout = { aboutOpen = true },
                                 onWhatsNew = { whatsNewOpen = true }
                             )
@@ -568,6 +586,28 @@ fun DatesRoot(activity: AppCompatActivity) {
                 )
             }
 
+            if (profileOpen) {
+                val selfEntry = entries.firstOrNull { it.id == prefs.getString("self_id", null) }
+                ProfileDialog(
+                    p = p,
+                    initialName = selfEntry?.name ?: "",
+                    initialBirthday = selfEntry?.date ?: "",
+                    onSave = { name, birthday ->
+                        val selfId = prefs.getString("self_id", null)
+                        if (entries.any { it.id == selfId }) {
+                            persist(entries.map { if (it.id == selfId) it.copy(name = name, date = birthday) else it })
+                        } else {
+                            val me = Entry(UUID.randomUUID().toString(), name, "birthday", birthday, 0, "")
+                            persist(entries + me)
+                            prefs.edit().putString("self_id", me.id).apply()
+                        }
+                        prefs.edit().putBoolean("onboarded", true).apply()
+                        profileOpen = false
+                    },
+                    onCancel = { profileOpen = false }
+                )
+            }
+
             AnimatedVisibility(
                 visible = onboardingOpen,
                 modifier = Modifier.fillMaxSize(),
@@ -601,6 +641,52 @@ fun DatesRoot(activity: AppCompatActivity) {
                 LockScreen(p) { promptUnlock(activity) }
             }
         }
+    }
+}
+
+@Composable
+fun ProfileDialog(
+    p: Palette,
+    initialName: String,
+    initialBirthday: String,
+    onSave: (String, String) -> Unit,
+    onCancel: () -> Unit
+) {
+    var name by remember { mutableStateOf(initialName) }
+    var birthday by remember { mutableStateOf(initialBirthday) }
+    var showPicker by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.profile_edit)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.onboard_name), color = p.muted, fontSize = 13.sp)
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(stringResource(R.string.onboard_birthday), color = p.muted, fontSize = 13.sp)
+                OutlinedButton(onClick = { showPicker = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (birthday.isBlank()) stringResource(R.string.onboard_pick_date) else prettyDate(birthday))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(name.trim(), birthday) },
+                enabled = name.isNotBlank() && birthday.isNotBlank()
+            ) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) } }
+    )
+    if (showPicker) {
+        DatePickDialog(
+            initial = runCatching { LocalDate.parse(birthday) }.getOrDefault(LocalDate.of(2000, 1, 1)),
+            onPick = { birthday = it.toString() },
+            onDismiss = { showPicker = false }
+        )
     }
 }
 
@@ -651,35 +737,69 @@ fun sortByDays(list: List<Entry>, today: LocalDate): List<Entry> =
 
 @Composable
 fun TabBar(p: Palette, pagerState: PagerState, onSelect: (Int) -> Unit, onSettings: () -> Unit, modifier: Modifier) {
-    val labels = listOf(R.string.tab_overview, R.string.tab_dates, R.string.tab_calendar)
-    Row(
+    val icons = listOf(Icons.Filled.Home, Icons.Filled.List, Icons.Filled.DateRange)
+    val names = listOf(R.string.tab_overview, R.string.tab_dates, R.string.tab_calendar)
+    BoxWithConstraints(
         modifier
             .padding(bottom = 22.dp)
             .fillMaxWidth(0.92f)
             .widthIn(max = 420.dp)
             .clip(RoundedCornerShape(50))
             .background(p.card)
-            .padding(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+            .padding(8.dp)
     ) {
-        labels.forEachIndexed { i, id ->
-            TabItem(
-                label = stringResource(id),
-                active = i == pagerState.currentPage,
-                p = p,
-                modifier = Modifier.weight(1f),
-                onClick = { onSelect(i) }
-            )
-        }
-        Box(
-            Modifier
-                .size(50.dp)
-                .clip(CircleShape)
-                .clickable { onSettings() },
-            contentAlignment = Alignment.Center
-        ) {
-            Text("⚙", color = p.ink, fontSize = 22.sp)
+        val tabsWidth = maxWidth - 54.dp
+        val tabWidth = tabsWidth / 3f
+        val tabPx = with(LocalDensity.current) { tabWidth.roundToPx() }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(tabsWidth).height(50.dp)) {
+                // The highlight follows the pager's position, so it moves with the swipe.
+                Box(
+                    Modifier
+                        .offset {
+                            IntOffset((tabPx * (pagerState.currentPage + pagerState.currentPageOffsetFraction)).roundToInt(), 0)
+                        }
+                        .width(tabWidth)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(50))
+                        .background(p.accent)
+                )
+                Row(Modifier.fillMaxSize()) {
+                    icons.forEachIndexed { i, icon ->
+                        val name = stringResource(names[i])
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(50))
+                                .clickable { onSelect(i) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                icon,
+                                contentDescription = name,
+                                tint = if (pagerState.currentPage == i) UiColor.White else p.ink,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.width(4.dp))
+            Box(
+                Modifier
+                    .size(50.dp)
+                    .clip(CircleShape)
+                    .clickable { onSettings() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Filled.Settings,
+                    contentDescription = stringResource(R.string.settings_title),
+                    tint = p.ink,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
         }
     }
 }
@@ -706,7 +826,7 @@ fun TabItem(label: String, active: Boolean, p: Palette, modifier: Modifier, onCl
 }
 
 @Composable
-fun Header(p: Palette, onAdd: () -> Unit) {
+fun Header(p: Palette, onAdd: () -> Unit, subtitle: String? = null) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -714,7 +834,10 @@ fun Header(p: Palette, onAdd: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(stringResource(R.string.app_name), color = p.ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Column {
+            Text(stringResource(R.string.app_name), color = p.ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            if (subtitle != null) Text(subtitle, color = p.muted, fontSize = 14.sp)
+        }
         Box(
             Modifier
                 .size(40.dp)
@@ -741,12 +864,21 @@ fun SectionLabel(text: String, p: Palette) {
 
 @Composable
 fun EmptyState(p: Palette) {
-    Text(
-        stringResource(R.string.empty_state),
-        color = p.muted,
-        fontSize = 15.sp,
-        modifier = Modifier.padding(vertical = 60.dp, horizontal = 20.dp)
-    )
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 48.dp, horizontal = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(Icons.Filled.DateRange, contentDescription = null, tint = p.muted, modifier = Modifier.size(56.dp))
+        Spacer(Modifier.height(12.dp))
+        Text(
+            stringResource(R.string.empty_state),
+            color = p.muted,
+            fontSize = 15.sp,
+            textAlign = TextAlign.Center
+        )
+    }
 }
 
 @Composable
@@ -816,7 +948,7 @@ fun EntryRow(e: Entry, p: Palette, today: LocalDate, modifier: Modifier = Modifi
 }
 
 @Composable
-fun OverviewPage(all: List<Entry>, p: Palette, today: LocalDate, onAdd: () -> Unit, onOpen: (Entry) -> Unit) {
+fun OverviewPage(all: List<Entry>, p: Palette, today: LocalDate, greeting: String? = null, onAdd: () -> Unit, onOpen: (Entry) -> Unit) {
     var kind by remember { mutableStateOf("all") }
     val sorted = remember(all, kind, today) { sortByDays(all.filter { kind == "all" || it.type == kind }, today) }
     val next = sorted.firstOrNull()
@@ -826,7 +958,7 @@ fun OverviewPage(all: List<Entry>, p: Palette, today: LocalDate, onAdd: () -> Un
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp)
     ) {
-        item { Header(p, onAdd) }
+        item { Header(p, onAdd, greeting?.let { stringResource(R.string.greet, it) }) }
         item {
             Column(Modifier.padding(bottom = 6.dp)) {
                 ChipRow {
@@ -1186,6 +1318,7 @@ fun SettingsMain(
     onExport: () -> Unit,
     onImport: () -> Unit,
     onPeople: () -> Unit,
+    onProfile: () -> Unit,
     onAbout: () -> Unit,
     onWhatsNew: () -> Unit
 ) {
@@ -1218,6 +1351,7 @@ fun SettingsMain(
                     FilterChip(selected = lang == tag, onClick = { onLang(tag) }, label = { Text(LANG_NAMES[i]) })
                 }
             }
+            NavRow(stringResource(R.string.profile_edit), p, onProfile)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.app_lock), color = p.ink, fontSize = 15.sp)

@@ -1,6 +1,7 @@
 ## Latest
-Welcome! The app now asks for your name and birthday the first time you open it, and wishes you a happy birthday on the day, with no countdown reminders for it.
+A cleaner look, smoother moves, and easier profile settings.
 
-- First-launch setup for your name and birthday
-- A happy birthday wish on your birthday
-- Birthday and anniversary notifications on the day, tap to open
+- Icons on the tab bar, with a highlight that slides with your swipe
+- Change your name and birthday any time in Settings
+- A friendly greeting on Overview
+- A nicer empty state when you have no dates yet
