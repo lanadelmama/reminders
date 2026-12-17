@@ -110,4 +110,8 @@
     <string name="notif_self_text">Hab einen wunderschönen Tag 💖</string>
     <string name="profile_edit">Dein Name und Geburtstag</string>
     <string name="greet">Hallo, %1$s 👋</string>
+    <string name="delete_date_title">%s löschen?</string>
+    <string name="delete_date_text">Dieser Termin wird aus deiner Liste entfernt. Du kannst das für einige Sekunden rückgängig machen.</string>
+    <string name="deleted_msg">%s gelöscht</string>
+    <string name="undo">Rückgängig</string>
 </resources>

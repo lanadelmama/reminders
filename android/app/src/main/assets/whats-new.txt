@@ -1,7 +1,6 @@
 ## Latest
-A cleaner look, smoother moves, and easier profile settings.
+Cleaner editing and safer deleting.
 
-- Icons on the tab bar, with a highlight that slides with your swipe
-- Change your name and birthday any time in Settings
-- A friendly greeting on Overview
-- A nicer empty state when you have no dates yet
+- Edit a date in a clean, centred prompt
+- Confirm before deleting a date or a person
+- Undo a delete within a few seconds

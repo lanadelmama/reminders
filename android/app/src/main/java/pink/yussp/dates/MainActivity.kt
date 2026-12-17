@@ -32,6 +32,10 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
@@ -294,6 +298,8 @@ fun DatesRoot(activity: AppCompatActivity) {
     var pendingImport by remember { mutableStateOf<List<Entry>?>(null) }
     var pendingDeletePerson by remember { mutableStateOf<String?>(null) }
     var profileOpen by remember { mutableStateOf(false) }
+    var pendingDeleteDate by remember { mutableStateOf<Entry?>(null) }
+    val snackbarHost = remember { SnackbarHostState() }
     var onboardingOpen by remember { mutableStateOf(!prefs.getBoolean("onboarded", false) && entries.isEmpty()) }
     val whatsNew = remember {
         // whats-new.txt holds one "## <version>" section per release; only the newest is shown.
@@ -309,6 +315,26 @@ fun DatesRoot(activity: AppCompatActivity) {
     fun persist(list: List<Entry>) {
         entries = list
         Store.save(ctx, list)
+    }
+
+    fun removeWithUndo(toRemove: List<Entry>, message: String) {
+        if (toRemove.isEmpty()) return
+        val removed = toRemove.map { entries.indexOf(it) to it }.filter { it.first >= 0 }.sortedBy { it.first }
+        persist(entries.filter { e -> toRemove.none { it.id == e.id } })
+        scope.launch {
+            val result = snackbarHost.showSnackbar(
+                message = message,
+                actionLabel = ctx.getString(R.string.undo),
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                var restored = entries
+                removed.forEach { (index, e) ->
+                    restored = restored.toMutableList().apply { add(index.coerceAtMost(size), e) }
+                }
+                persist(restored)
+            }
+        }
     }
 
     fun say(text: String) {
@@ -488,7 +514,7 @@ fun DatesRoot(activity: AppCompatActivity) {
             }
 
             if (sheetOpen) {
-                EditSheet(
+                EditDialog(
                     existing = editing,
                     p = p,
                     defaultRemind = defaultRemind,
@@ -499,8 +525,7 @@ fun DatesRoot(activity: AppCompatActivity) {
                         sheetOpen = false
                     },
                     onDelete = {
-                        val id = editing?.id
-                        if (id != null) persist(entries.filter { it.id != id })
+                        pendingDeleteDate = editing
                         sheetOpen = false
                     }
                 )
@@ -529,11 +554,26 @@ fun DatesRoot(activity: AppCompatActivity) {
                     text = { Text(stringResource(R.string.delete_person_text)) },
                     confirmButton = {
                         TextButton(onClick = {
-                            persist(entries.filter { it.name != name })
+                            removeWithUndo(entries.filter { it.name == name }, ctx.getString(R.string.deleted_msg, name))
                             pendingDeletePerson = null
                         }) { Text(stringResource(R.string.delete)) }
                     },
                     dismissButton = { TextButton(onClick = { pendingDeletePerson = null }) { Text(stringResource(R.string.cancel)) } }
+                )
+            }
+
+            pendingDeleteDate?.let { e ->
+                AlertDialog(
+                    onDismissRequest = { pendingDeleteDate = null },
+                    title = { Text(stringResource(R.string.delete_date_title, e.name)) },
+                    text = { Text(stringResource(R.string.delete_date_text)) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            removeWithUndo(listOf(e), ctx.getString(R.string.deleted_msg, e.name))
+                            pendingDeleteDate = null
+                        }) { Text(stringResource(R.string.delete), color = p.accent) }
+                    },
+                    dismissButton = { TextButton(onClick = { pendingDeleteDate = null }) { Text(stringResource(R.string.cancel)) } }
                 )
             }
 
@@ -632,6 +672,13 @@ fun DatesRoot(activity: AppCompatActivity) {
                     }
                 )
             }
+
+            SnackbarHost(
+                hostState = snackbarHost,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 100.dp, start = 16.dp, end = 16.dp)
+            )
 
             AnimatedVisibility(
                 visible = LockState.locked,
@@ -1111,7 +1158,7 @@ fun CalendarPage(all: List<Entry>, p: Palette, today: LocalDate, onAdd: () -> Un
 }
 
 @Composable
-fun EditSheet(
+fun EditDialog(
     existing: Entry?,
     p: Palette,
     defaultRemind: Int,
@@ -1126,73 +1173,74 @@ fun EditSheet(
     var remind by remember { mutableStateOf(existing?.remind ?: defaultRemind) }
     var rel by remember { mutableStateOf(existing?.rel ?: "") }
     var showPicker by remember { mutableStateOf(false) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
+    AlertDialog(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = p.bg
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 18.dp, end = 18.dp, bottom = 30.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                stringResource(if (existing == null) R.string.new_date else R.string.edit_date),
-                color = p.ink,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Text(stringResource(R.string.field_name), color = p.muted, fontSize = 13.sp)
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Text(stringResource(R.string.field_type), color = p.muted, fontSize = 13.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = kind == "birthday",
-                    onClick = { kind = "birthday" },
-                    label = { Text(stringResource(R.string.type_birthday)) }
-                )
-                FilterChip(
-                    selected = kind == "anniversary",
-                    onClick = { kind = "anniversary" },
-                    label = { Text(stringResource(R.string.type_anniversary)) }
-                )
-            }
-
-            Text(stringResource(R.string.field_date), color = p.muted, fontSize = 13.sp)
-            OutlinedButton(onClick = { showPicker = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(prettyDate(date))
-            }
-
-            Text(stringResource(R.string.field_remind), color = p.muted, fontSize = 13.sp)
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+        title = { Text(stringResource(if (existing == null) R.string.new_date else R.string.edit_date)) },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                listOf(0, 1, 3, 7, 14).forEach { d ->
-                    FilterChip(selected = remind == d, onClick = { remind = d }, label = { Text(remindLabel(d, ctx)) })
+                Text(stringResource(R.string.field_name), color = p.muted, fontSize = 13.sp)
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text(stringResource(R.string.field_type), color = p.muted, fontSize = 13.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = kind == "birthday",
+                        onClick = { kind = "birthday" },
+                        label = { Text(stringResource(R.string.type_birthday)) }
+                    )
+                    FilterChip(
+                        selected = kind == "anniversary",
+                        onClick = { kind = "anniversary" },
+                        label = { Text(stringResource(R.string.type_anniversary)) }
+                    )
+                }
+
+                Text(stringResource(R.string.field_date), color = p.muted, fontSize = 13.sp)
+                OutlinedButton(onClick = { showPicker = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(prettyDate(date))
+                }
+
+                Text(stringResource(R.string.field_remind), color = p.muted, fontSize = 13.sp)
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(0, 1, 3, 7, 14).forEach { d ->
+                        FilterChip(
+                            selected = remind == d,
+                            onClick = { remind = d },
+                            label = { Text(remindLabel(d, ctx)) }
+                        )
+                    }
+                }
+
+                Text(stringResource(R.string.field_rel), color = p.muted, fontSize = 13.sp)
+                OutlinedTextField(
+                    value = rel,
+                    onValueChange = { rel = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (existing != null) {
+                    TextButton(onClick = onDelete, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.delete), color = p.accent)
+                    }
                 }
             }
-
-            Text(stringResource(R.string.field_rel), color = p.muted, fontSize = 13.sp)
-            OutlinedTextField(
-                value = rel,
-                onValueChange = { rel = it },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Button(
+        },
+        confirmButton = {
+            TextButton(
+                enabled = name.isNotBlank(),
                 onClick = {
                     onSave(
                         Entry(
@@ -1204,16 +1252,11 @@ fun EditSheet(
                             rel = rel.trim()
                         )
                     )
-                },
-                enabled = name.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()
+                }
             ) { Text(stringResource(R.string.save)) }
-
-            if (existing != null) {
-                OutlinedButton(onClick = onDelete, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.delete)) }
-            }
-        }
-    }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+    )
 
     if (showPicker) {
         DatePickDialog(

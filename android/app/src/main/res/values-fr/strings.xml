@@ -110,4 +110,8 @@
     <string name="notif_self_text">Passe une merveilleuse journée 💖</string>
     <string name="profile_edit">Votre prénom et date de naissance</string>
     <string name="greet">Bonjour, %1$s 👋</string>
+    <string name="delete_date_title">Supprimer %s ?</string>
+    <string name="delete_date_text">Cette date sera retirée de votre liste. Vous pourrez l’annuler pendant quelques secondes.</string>
+    <string name="deleted_msg">%s supprimé</string>
+    <string name="undo">Annuler</string>
 </resources>

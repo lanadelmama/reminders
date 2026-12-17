@@ -110,4 +110,8 @@
     <string name="notif_self_text">Tenha um dia maravilhoso 💖</string>
     <string name="profile_edit">Seu nome e aniversário</string>
     <string name="greet">Olá, %1$s 👋</string>
+    <string name="delete_date_title">Excluir %s?</string>
+    <string name="delete_date_text">Esta data será removida da sua lista. Você pode desfazer por alguns segundos.</string>
+    <string name="deleted_msg">%s excluído</string>
+    <string name="undo">Desfazer</string>
 </resources>
