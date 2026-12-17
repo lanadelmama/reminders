@@ -31,7 +31,10 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -463,6 +466,8 @@ fun DatesRoot(activity: AppCompatActivity) {
                                 themeKey = themeKey,
                                 lockOn = lockOn,
                                 lang = currentLang,
+                                profileName = entries.firstOrNull { it.id == prefs.getString("self_id", null) }?.name,
+                                profileBirthday = entries.firstOrNull { it.id == prefs.getString("self_id", null) }?.date,
                                 versionText = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                                 onBack = { settingsOpen = false },
                                 onView = {
@@ -587,14 +592,12 @@ fun DatesRoot(activity: AppCompatActivity) {
                             NavRow(stringResource(R.string.website), p) {
                                 ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(WEBSITE_URL)))
                             }
-                            Text(
-                                stringResource(R.string.created_by),
+                            Text(stringResource(R.string.created_by),
                                 color = p.muted,
                                 fontSize = 14.sp,
                                 modifier = Modifier.padding(top = 12.dp)
                             )
-                            Text(
-                                stringResource(R.string.version_text, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+                            Text(stringResource(R.string.version_text, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
                                 color = p.muted,
                                 fontSize = 14.sp,
                                 modifier = Modifier.padding(top = 12.dp)
@@ -862,8 +865,7 @@ fun TabItem(label: String, active: Boolean, p: Palette, modifier: Modifier, onCl
             .padding(vertical = 13.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            label,
+        Text(label,
             color = if (active) UiColor.White else p.ink,
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
@@ -901,8 +903,7 @@ fun Header(p: Palette, onAdd: () -> Unit, subtitle: String? = null) {
 
 @Composable
 fun SectionLabel(text: String, p: Palette) {
-    Text(
-        text.uppercase(),
+    Text(text.uppercase(),
         color = p.muted,
         fontSize = 12.sp,
         fontWeight = FontWeight.Medium,
@@ -920,8 +921,7 @@ fun EmptyState(p: Palette) {
     ) {
         Icon(Icons.Filled.DateRange, contentDescription = null, tint = p.muted, modifier = Modifier.size(56.dp))
         Spacer(Modifier.height(12.dp))
-        Text(
-            stringResource(R.string.empty_state),
+        Text(stringResource(R.string.empty_state),
             color = p.muted,
             fontSize = 15.sp,
             textAlign = TextAlign.Center
@@ -974,8 +974,7 @@ fun EntryRow(e: Entry, p: Palette, today: LocalDate, modifier: Modifier = Modifi
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text(
-                next.format(DateTimeFormatter.ofPattern("MMM", Locale.getDefault())).uppercase(),
+            Text(next.format(DateTimeFormatter.ofPattern("MMM", Locale.getDefault())).uppercase(),
                 color = UiColor(0xFFFFF9F4),
                 fontSize = 11.sp
             )
@@ -985,8 +984,7 @@ fun EntryRow(e: Entry, p: Palette, today: LocalDate, modifier: Modifier = Modifi
             Text(e.name, color = p.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(metaLine(e, today, ctx), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text(
-            countdown(days, ctx),
+        Text(countdown(days, ctx),
             color = if (isToday) p.accent else p.highlight,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
@@ -1076,8 +1074,7 @@ fun CalendarPage(all: List<Entry>, p: Palette, today: LocalDate, onAdd: () -> Un
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = { month = month.minusMonths(1); selected = null }) { Text("‹", color = p.accent, fontSize = 22.sp) }
-                Text(
-                    month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())),
+                Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())),
                     color = p.ink,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold
@@ -1115,8 +1112,7 @@ fun CalendarPage(all: List<Entry>, p: Palette, today: LocalDate, onAdd: () -> Un
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
-                                    Text(
-                                        dayNumber.toString(),
+                                    Text(dayNumber.toString(),
                                         color = if (isSel) UiColor.White else p.ink,
                                         fontSize = 15.sp,
                                         fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
@@ -1343,6 +1339,43 @@ fun NavRow(title: String, p: Palette, onClick: () -> Unit) {
 }
 
 @Composable
+fun SettingRow(
+    p: Palette,
+    title: String,
+    subtitle: String? = null,
+    onClick: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = p.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            if (subtitle != null) Text(subtitle, color = p.muted, fontSize = 13.sp)
+        }
+        when {
+            trailing != null -> trailing()
+            onClick != null -> Text("›", color = p.muted, fontSize = 22.sp)
+        }
+    }
+}
+
+@Composable
+fun SettingsGroup(p: Palette, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(p.card),
+        content = content
+    )
+}
+
+@Composable
 fun SettingsMain(
     p: Palette,
     defaultView: Int,
@@ -1350,6 +1383,8 @@ fun SettingsMain(
     themeKey: String,
     lockOn: Boolean,
     lang: String,
+    profileName: String?,
+    profileBirthday: String?,
     versionText: String,
     onBack: () -> Unit,
     onView: (Int) -> Unit,
@@ -1367,86 +1402,153 @@ fun SettingsMain(
     onWhatsNew: () -> Unit
 ) {
     val ctx = LocalContext.current
+    val name = profileName?.trim()?.takeIf { it.isNotEmpty() }
     Column(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 40.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        SettingsHeader(stringResource(R.string.settings_title), p, onBack)
-
-        SettingsCard(p, stringResource(R.string.settings_general)) {
-            Text(stringResource(R.string.default_view), color = p.muted, fontSize = 13.sp)
-            ChipRow {
-                listOf(R.string.tab_overview, R.string.tab_dates, R.string.tab_calendar).forEachIndexed { i, id ->
-                    FilterChip(selected = defaultView == i, onClick = { onView(i) }, label = { Text(stringResource(id)) })
-                }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = p.ink)
             }
-            Text(stringResource(R.string.default_remind), color = p.muted, fontSize = 13.sp)
-            ChipRow {
-                listOf(0, 1, 3, 7, 14).forEach { d ->
-                    FilterChip(selected = defaultRemind == d, onClick = { onRemind(d) }, label = { Text(remindLabel(d, ctx)) })
-                }
-            }
-            Text(stringResource(R.string.language), color = p.muted, fontSize = 13.sp)
-            ChipRow {
-                LANG_TAGS.forEachIndexed { i, tag ->
-                    FilterChip(selected = lang == tag, onClick = { onLang(tag) }, label = { Text(LANG_NAMES[i]) })
-                }
-            }
-            NavRow(stringResource(R.string.profile_edit), p, onProfile)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.app_lock), color = p.ink, fontSize = 15.sp)
-                    Text(stringResource(R.string.app_lock_desc), color = p.muted, fontSize = 12.sp)
-                }
-                Switch(checked = lockOn, onCheckedChange = onLock)
-            }
+            Text(stringResource(R.string.settings_title), color = p.ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         }
 
-        SettingsCard(p, stringResource(R.string.theme)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                THEME_KEYS.forEach { key ->
-                    val swatch = paletteFor(key)
-                    val selected = key == themeKey
-                    Box(
-                        Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(swatch.bg)
-                            .border(if (selected) 3.dp else 1.dp, if (selected) p.accent else p.line, CircleShape)
-                            .clickable { onTheme(key) }
+        SettingsGroup(p) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onProfile() }
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier
+                        .size(52.dp)
+                        .clip(CircleShape)
+                        .background(p.accent),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        name?.first()?.uppercaseChar()?.toString() ?: "?",
+                        color = UiColor.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        name ?: stringResource(R.string.profile_edit),
+                        color = p.ink,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        profileBirthday?.let { prettyDate(it) } ?: stringResource(R.string.profile_add_hint),
+                        color = p.muted,
+                        fontSize = 13.sp
+                    )
+                }
+                Text("›", color = p.muted, fontSize = 22.sp)
             }
-            Text(stringResource(themeNameRes(themeKey)), color = p.ink, fontSize = 14.sp)
         }
 
-        SettingsCard(p, stringResource(R.string.notifications)) {
-            Text(stringResource(R.string.notif_desc), color = p.muted, fontSize = 13.sp)
-            Button(onClick = onAllowNotifications, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.allow_notifications))
+        SectionLabel(stringResource(R.string.settings_reminders), p)
+        SettingsGroup(p) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.default_view), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                ChipRow {
+                    listOf(R.string.tab_overview, R.string.tab_dates, R.string.tab_calendar).forEachIndexed { i, id ->
+                        FilterChip(selected = defaultView == i, onClick = { onView(i) }, label = { Text(stringResource(id)) })
+                    }
+                }
+                Text(stringResource(R.string.default_remind), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                ChipRow {
+                    listOf(0, 1, 3, 7, 14).forEach { d ->
+                        FilterChip(selected = defaultRemind == d, onClick = { onRemind(d) }, label = { Text(remindLabel(d, ctx)) })
+                    }
+                }
             }
-            OutlinedButton(onClick = onTestNotification, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.test_notification))
+        }
+
+        SectionLabel(stringResource(R.string.settings_appearance), p)
+        SettingsGroup(p) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    stringResource(themeNameRes(themeKey)),
+                    color = p.ink,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    THEME_KEYS.forEach { key ->
+                        val swatch = paletteFor(key)
+                        val selected = key == themeKey
+                        Box(
+                            Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(swatch.bg)
+                                .border(if (selected) 3.dp else 1.dp, if (selected) p.accent else p.line, CircleShape)
+                                .clickable { onTheme(key) }
+                        )
+                    }
+                }
             }
         }
 
-        SettingsCard(p, stringResource(R.string.data)) {
-            Text(stringResource(R.string.backup_desc), color = p.muted, fontSize = 13.sp)
-            Button(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.export_backup)) }
-            OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.import_backup)) }
+        SectionLabel(stringResource(R.string.notifications), p)
+        SettingsGroup(p) {
+            SettingRow(p, title = stringResource(R.string.allow_notifications), subtitle = stringResource(R.string.notif_desc), onClick = onAllowNotifications)
+            HorizontalDivider(color = p.line)
+            SettingRow(p, title = stringResource(R.string.test_notification), onClick = onTestNotification)
         }
 
-        SettingsCard(p, stringResource(R.string.people)) {
-            NavRow(stringResource(R.string.people_desc), p, onPeople)
+        SectionLabel(stringResource(R.string.settings_privacy), p)
+        SettingsGroup(p) {
+            SettingRow(
+                p,
+                title = stringResource(R.string.app_lock),
+                subtitle = stringResource(R.string.app_lock_desc),
+                trailing = { Switch(checked = lockOn, onCheckedChange = onLock) }
+            )
         }
 
-        SettingsCard(p, stringResource(R.string.info)) {
-            NavRow(stringResource(R.string.about), p, onAbout)
-            NavRow(stringResource(R.string.whats_new), p, onWhatsNew)
-            Text(versionText, color = p.muted, fontSize = 13.sp)
+        SectionLabel(stringResource(R.string.language), p)
+        SettingsGroup(p) {
+            Column(Modifier.padding(16.dp)) {
+                ChipRow {
+                    LANG_TAGS.forEachIndexed { i, tag ->
+                        FilterChip(selected = lang == tag, onClick = { onLang(tag) }, label = { Text(LANG_NAMES[i]) })
+                    }
+                }
+            }
+        }
+
+        SectionLabel(stringResource(R.string.data), p)
+        SettingsGroup(p) {
+            SettingRow(p, title = stringResource(R.string.export_backup), subtitle = stringResource(R.string.backup_desc), onClick = onExport)
+            HorizontalDivider(color = p.line)
+            SettingRow(p, title = stringResource(R.string.import_backup), onClick = onImport)
+            HorizontalDivider(color = p.line)
+            SettingRow(p, title = stringResource(R.string.people), subtitle = stringResource(R.string.people_desc), onClick = onPeople)
+        }
+
+        SectionLabel(stringResource(R.string.info), p)
+        SettingsGroup(p) {
+            SettingRow(p, title = stringResource(R.string.about), onClick = onAbout)
+            HorizontalDivider(color = p.line)
+            SettingRow(p, title = stringResource(R.string.whats_new), onClick = onWhatsNew)
+            HorizontalDivider(color = p.line)
+            SettingRow(
+                p,
+                title = stringResource(R.string.version_label),
+                trailing = { Text(versionText, color = p.muted, fontSize = 14.sp) }
+            )
         }
 
         Text(
@@ -1456,7 +1558,7 @@ fun SettingsMain(
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 8.dp)
+                .padding(top = 12.dp)
         )
     }
 }
@@ -1486,8 +1588,7 @@ fun PeoplePage(
         }
         groups.forEach { (name, list) ->
             SettingsCard(p, name) {
-                Text(
-                    ctx.resources.getQuantityString(R.plurals.person_dates, list.size, list.size),
+                Text(ctx.resources.getQuantityString(R.plurals.person_dates, list.size, list.size),
                     color = p.muted,
                     fontSize = 13.sp
                 )
@@ -1500,8 +1601,7 @@ fun PeoplePage(
                             .padding(vertical = 8.dp, horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            "${prettyDate(e.date)} · ${typeLabel(e, ctx)}",
+                        Text("${prettyDate(e.date)} · ${typeLabel(e, ctx)}",
                             color = p.ink,
                             fontSize = 14.sp,
                             modifier = Modifier.weight(1f)

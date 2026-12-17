@@ -1,6 +1,6 @@
 ## Latest
-Cleaner editing and safer deleting.
+A cleaner Settings page and plainer text.
 
-- Edit a date in a clean, centred prompt
-- Confirm before deleting a date or a person
-- Undo a delete within a few seconds
+- Settings reorganised into clear groups, with your profile at the top
+- Tap your name to change it or your birthday
+- Plain text throughout, without emojis
