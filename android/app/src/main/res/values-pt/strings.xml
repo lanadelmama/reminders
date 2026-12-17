@@ -98,4 +98,14 @@
     <string name="notif_soon_birthday">🎁 O aniversário de %1$s está chegando</string>
     <string name="notif_soon_anniv">💌 O aniversário de casal de %1$s está chegando</string>
     <string name="notif_soon_text">Faltam %1$s. Pense em algo especial.</string>
+    <string name="onboard_title">Bem-vindo ao Dates</string>
+    <string name="onboard_desc">Diga seu nome e sua data de aniversário, e a gente deseja feliz aniversário no dia.</string>
+    <string name="onboard_name">Seu nome</string>
+    <string name="onboard_birthday">Seu aniversário</string>
+    <string name="onboard_pick_date">Escolher meu aniversário</string>
+    <string name="onboard_start">Começar</string>
+    <string name="onboard_skip">Pular por enquanto</string>
+    <string name="onboard_wish">Feliz aniversário, %1$s! 🎉</string>
+    <string name="notif_self_title">🎉 Feliz aniversário, %1$s!</string>
+    <string name="notif_self_text">Tenha um dia maravilhoso 💖</string>
 </resources>

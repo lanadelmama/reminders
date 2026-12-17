@@ -281,6 +281,7 @@ fun DatesRoot(activity: AppCompatActivity) {
     var privacyOpen by remember { mutableStateOf(false) }
     var pendingImport by remember { mutableStateOf<List<Entry>?>(null) }
     var pendingDeletePerson by remember { mutableStateOf<String?>(null) }
+    var onboardingOpen by remember { mutableStateOf(!prefs.getBoolean("onboarded", false) && entries.isEmpty()) }
     val whatsNew = remember {
         // whats-new.txt holds one "## <version>" section per release; only the newest is shown.
         val text = runCatching { ctx.assets.open("whats-new.txt").bufferedReader().use { it.readText() } }.getOrDefault("")
@@ -564,6 +565,30 @@ fun DatesRoot(activity: AppCompatActivity) {
                     title = { Text(stringResource(R.string.whats_new_title, BuildConfig.VERSION_NAME)) },
                     text = { Text(whatsNew) },
                     confirmButton = { TextButton(onClick = { closeWhatsNew() }) { Text(stringResource(R.string.ok)) } }
+                )
+            }
+
+            AnimatedVisibility(
+                visible = onboardingOpen,
+                modifier = Modifier.fillMaxSize(),
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                OnboardingScreen(
+                    p = p,
+                    onDone = { name, birthday ->
+                        val me = Entry(UUID.randomUUID().toString(), name, "birthday", birthday.toString(), 0, "")
+                        persist(entries + me)
+                        prefs.edit().putString("self_id", me.id).putBoolean("onboarded", true).apply()
+                        onboardingOpen = false
+                        if (birthday.monthValue == today.monthValue && birthday.dayOfMonth == today.dayOfMonth) {
+                            say(ctx.getString(R.string.onboard_wish, name))
+                        }
+                    },
+                    onSkip = {
+                        prefs.edit().putBoolean("onboarded", true).apply()
+                        onboardingOpen = false
+                    }
                 )
             }
 
@@ -1311,5 +1336,53 @@ fun PeoplePage(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun OnboardingScreen(p: Palette, onDone: (String, LocalDate) -> Unit, onSkip: () -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var birthday by remember { mutableStateOf<LocalDate?>(null) }
+    var showPicker by remember { mutableStateOf(false) }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(p.bg)
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Spacer(Modifier.height(48.dp))
+        Text(stringResource(R.string.onboard_title), color = p.ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.onboard_desc), color = p.muted, fontSize = 15.sp)
+        Spacer(Modifier.height(12.dp))
+        Text(stringResource(R.string.onboard_name), color = p.muted, fontSize = 13.sp)
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text(stringResource(R.string.onboard_birthday), color = p.muted, fontSize = 13.sp)
+        OutlinedButton(onClick = { showPicker = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(birthday?.let { prettyDate(it.toString()) } ?: stringResource(R.string.onboard_pick_date))
+        }
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = { birthday?.let { onDone(name.trim(), it) } },
+            enabled = name.isNotBlank() && birthday != null,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(stringResource(R.string.onboard_start)) }
+        TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.onboard_skip), color = p.muted)
+        }
+    }
+
+    if (showPicker) {
+        DatePickDialog(
+            initial = birthday ?: LocalDate.of(2000, 1, 1),
+            onPick = { birthday = it },
+            onDismiss = { showPicker = false }
+        )
     }
 }

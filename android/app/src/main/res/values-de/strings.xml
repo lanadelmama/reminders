@@ -98,4 +98,14 @@
     <string name="notif_soon_birthday">🎁 %1$s’s Geburtstag steht bevor</string>
     <string name="notif_soon_anniv">💌 %1$s’s Jahrestag steht bevor</string>
     <string name="notif_soon_text">In %1$s. Plane etwas Schönes.</string>
+    <string name="onboard_title">Willkommen bei Dates</string>
+    <string name="onboard_desc">Sag uns deinen Namen und dein Geburtsdatum, dann wünschen wir dir am Tag selbst alles Gute zum Geburtstag.</string>
+    <string name="onboard_name">Dein Name</string>
+    <string name="onboard_birthday">Dein Geburtstag</string>
+    <string name="onboard_pick_date">Geburtstag auswählen</string>
+    <string name="onboard_start">Loslegen</string>
+    <string name="onboard_skip">Vorerst überspringen</string>
+    <string name="onboard_wish">Alles Gute zum Geburtstag, %1$s! 🎉</string>
+    <string name="notif_self_title">🎉 Alles Gute zum Geburtstag, %1$s!</string>
+    <string name="notif_self_text">Hab einen wunderschönen Tag 💖</string>
 </resources>

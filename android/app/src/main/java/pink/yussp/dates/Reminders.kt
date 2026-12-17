@@ -93,10 +93,20 @@ class CheckWorker(context: Context, params: WorkerParameters) : Worker(context, 
     override fun doWork(): ListenableWorker.Result {
         val ctx = applicationContext
         val today = LocalDate.now()
+        val selfId = Store.prefs(ctx).getString("self_id", null)
         Store.load(ctx).forEach { e ->
             val days = e.daysUntil(today)
             val anniversary = e.type == "anniversary"
-            if (days == 0L) {
+            if (days == 0L && e.id == selfId) {
+                // The user's own birthday: a wish only, never an advance reminder.
+                Reminders.notify(
+                    ctx,
+                    ctx.getString(R.string.notif_self_title, e.name),
+                    ctx.getString(R.string.notif_self_text),
+                    "${e.id}-day".hashCode(),
+                    e.id
+                )
+            } else if (days == 0L) {
                 val title = ctx.getString(
                     if (anniversary) R.string.notif_today_anniv else R.string.notif_today_birthday,
                     e.name
