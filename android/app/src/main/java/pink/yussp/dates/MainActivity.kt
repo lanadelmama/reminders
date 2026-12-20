@@ -1554,7 +1554,6 @@ fun ThemePreview(p: Palette, swatch: Palette, selected: Boolean, labelRes: Int, 
                     .padding(8.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Box(Modifier.fillMaxWidth(0.7f).height(14.dp).clip(RoundedCornerShape(7.dp)).background(swatch.accent))
                 Box(Modifier.fillMaxWidth(0.5f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(swatch.muted))
                 Box(Modifier.fillMaxWidth(0.85f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(swatch.line))
             }
