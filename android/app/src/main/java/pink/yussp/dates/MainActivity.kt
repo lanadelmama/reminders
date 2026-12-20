@@ -451,6 +451,15 @@ fun DatesRoot(activity: AppCompatActivity) {
         say(ctx.getString(if (granted) R.string.notif_on else R.string.notif_blocked))
     }
 
+    // Ask once for notification permission, after the welcome setup is finished, so the
+    // system prompt does not cover it. Android 13+ needs this; older versions allow notifications by default.
+    LaunchedEffect(onboardingOpen) {
+        if (!onboardingOpen && Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("notif_asked", false)) {
+            prefs.edit().putBoolean("notif_asked", true).apply()
+            if (!Reminders.canNotify(ctx)) notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             say(ctx.getString(if (Store.exportTo(ctx, uri, entries)) R.string.backup_saved else R.string.backup_failed))
