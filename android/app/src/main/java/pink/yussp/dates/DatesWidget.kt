@@ -11,6 +11,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.os.Bundle
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import androidx.compose.ui.graphics.toArgb
@@ -18,11 +20,21 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-// Home screen widget: the next date in large type, then the three after it.
-// It follows the app theme and opens the app when tapped.
+// Home screen widget: the next date in large type, then as many of the next dates
+// as the widget's current height allows. It is resizable, follows the app theme,
+// and opens the app when tapped.
 class DatesWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         ids.forEach { render(context, manager, it) }
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        manager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        render(context, manager, appWidgetId)
     }
 
     companion object {
@@ -39,18 +51,44 @@ class DatesWidget : AppWidgetProvider() {
         )
 
         private fun render(ctx: Context, manager: AppWidgetManager, id: Int) {
-            val key = runCatching { Store.prefs(ctx).getString("theme", "cream") }.getOrNull() ?: "cream"
+            try {
+                manager.updateAppWidget(id, build(ctx, manager, id))
+            } catch (e: Exception) {
+                // Never leave a broken widget on the home screen: show a plain fallback instead.
+                val fallback = RemoteViews(ctx.packageName, R.layout.widget_dates)
+                fallback.setTextViewText(R.id.widget_count, ctx.getString(R.string.widget_empty))
+                fallback.setViewVisibility(R.id.widget_name, View.GONE)
+                ROWS.forEach { (row, _, _) -> fallback.setViewVisibility(row, View.GONE) }
+                manager.updateAppWidget(id, fallback)
+            }
+        }
+
+        private fun build(ctx: Context, manager: AppWidgetManager, id: Int): RemoteViews {
+            val key = Store.prefs(ctx).getString("theme", "cream") ?: "cream"
             val p = paletteFor(key, ctx)
             val today = LocalDate.now()
             val upcoming = sortByDays(Store.load(ctx), today)
             val next = upcoming.firstOrNull()
-            val views = RemoteViews(ctx.packageName, R.layout.widget_dates)
 
+            // Size decides how much fits: fewer rows and a smaller countdown when the widget is small.
+            val options = manager.getAppWidgetOptions(id)
+            val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
+            val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 180)
+            val rowsToShow = when {
+                height >= 230 -> 3
+                height >= 170 -> 2
+                height >= 130 -> 1
+                else -> 0
+            }
+            val roomy = width >= 260 && height >= 150
+
+            val views = RemoteViews(ctx.packageName, R.layout.widget_dates)
             views.setImageViewBitmap(R.id.widget_bg, background(p))
             views.setTextColor(R.id.widget_kicker, p.accent.toArgb())
             views.setTextColor(R.id.widget_count, p.ink.toArgb())
             views.setTextColor(R.id.widget_name, p.muted.toArgb())
-            views.setTextViewText(R.id.widget_kicker, ctx.getString(R.string.next_up))
+            views.setTextViewText(R.id.widget_kicker, ctx.getString(R.string.next_up).uppercase())
+            views.setTextViewTextSize(R.id.widget_count, TypedValue.COMPLEX_UNIT_SP, if (roomy) 26f else 20f)
 
             if (next == null) {
                 views.setTextViewText(R.id.widget_count, ctx.getString(R.string.widget_empty))
@@ -58,14 +96,14 @@ class DatesWidget : AppWidgetProvider() {
             } else {
                 views.setTextViewText(R.id.widget_count, countdown(next.daysUntil(today), ctx))
                 views.setTextViewText(R.id.widget_name, "${next.name} · ${typeLabel(next, ctx)}")
-                views.setViewVisibility(R.id.widget_name, View.VISIBLE)
+                views.setViewVisibility(R.id.widget_name, if (height >= 130) View.VISIBLE else View.GONE)
             }
 
             val format = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
             val after = upcoming.drop(1)
             ROWS.forEachIndexed { i, (row, nameId, dateId) ->
                 val e = after.getOrNull(i)
-                if (e == null) {
+                if (e == null || i >= rowsToShow) {
                     views.setViewVisibility(row, View.GONE)
                 } else {
                     views.setViewVisibility(row, View.VISIBLE)
@@ -84,7 +122,7 @@ class DatesWidget : AppWidgetProvider() {
                 ctx, 9001, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.widget_root, tap)
-            manager.updateAppWidget(id, views)
+            return views
         }
 
         // Card background with a soft accent glow in the corner, drawn once per render.

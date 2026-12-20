@@ -2,6 +2,8 @@
 
 package pink.yussp.dates
 
+import androidx.compose.material3.FilterChipDefaults
+
 import androidx.compose.material.icons.filled.Search
 
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -244,7 +246,7 @@ private fun fixedPalette(key: String): Palette = when (key) {
     "midnight" -> Palette(c(0x0E1424), c(0x172036), c(0xE9EEFB), c(0x9AA6C4), c(0x3557C9), c(0xA9C1FF), c(0x2A3652), c(0x1F2C4B), UiColor.White)
     "forest" -> Palette(c(0xEEF3EC), c(0xF8FBF6), c(0x1F2D22), c(0x5E6E61), c(0x2F6B48), c(0x2F6B48), c(0xD3DFD0), c(0xDCEADA), UiColor.White)
     "lavender" -> Palette(c(0xF3EFF8), c(0xFCFAFF), c(0x2A2338), c(0x6B6080), c(0x6A44B0), c(0x6A44B0), c(0xDDD3EC), c(0xE7DDF6), UiColor.White)
-    "noir" -> Palette(c(0x101010), c(0x1C1C1C), c(0xF2F2F2), c(0xA0A0A0), c(0xE6E6E6), c(0xE6E6E6), c(0x303030), c(0x2E2E2E), c(0x101010))
+    "noir" -> Palette(c(0x101010), c(0x1C1C1C), c(0xF2F2F2), c(0xA0A0A0), c(0x3D3D3D), c(0xD9D9D9), c(0x2E2E2E), c(0x2A2A2A), c(0xF2F2F2))
     else -> Palette(c(0xF6F1EA), c(0xFFFBF6), c(0x2B2320), c(0x6E625B), c(0xB4553F), c(0x9A4632), c(0xE6DCD0), c(0xF2E2D4), UiColor.White)
 }
 
@@ -306,6 +308,14 @@ fun isMilestone(e: Entry, today: LocalDate): Boolean {
     val years = e.yearsAt(today)
     return if (e.type == "anniversary") years in ANNIVERSARY_MILESTONES else years in BIRTHDAY_MILESTONES
 }
+
+@Composable
+fun chipColors(p: Palette) = FilterChipDefaults.filterChipColors(
+    containerColor = UiColor.Transparent,
+    labelColor = p.ink,
+    selectedContainerColor = p.accent,
+    selectedLabelColor = p.onAccent
+)
 
 fun canUseLock(ctx: Context): Boolean =
     BiometricManager.from(ctx).canAuthenticate(LOCK_AUTHENTICATORS) == BiometricManager.BIOMETRIC_SUCCESS
@@ -1012,9 +1022,24 @@ fun Hero(e: Entry, p: Palette, today: LocalDate, onClick: () -> Unit) {
             .clickable { onClick() }
             .padding(20.dp)
     ) {
-        Text(stringResource(R.string.next_up), color = UiColor(0xFFFFF9F4), fontSize = 13.sp)
-        Text(countdown(days, ctx), color = p.onAccent, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-        Text("${e.name} · ${typeLabel(e, ctx)}", color = UiColor(0xFFFFF1EA), fontSize = 14.sp)
+        Text(stringResource(R.string.next_up).uppercase(), color = p.onAccent.copy(alpha = 0.8f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        if (days == 0L) {
+            Text(countdown(days, ctx), color = p.onAccent, fontSize = 56.sp, fontWeight = FontWeight.Bold)
+        } else {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(days.toString(), color = p.onAccent, fontSize = 80.sp, fontWeight = FontWeight.Bold, lineHeight = 80.sp)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    ctx.resources.getQuantityString(R.plurals.hero_word, days.toInt()),
+                    color = p.onAccent,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("${e.name} · ${typeLabel(e, ctx)}", color = p.onAccent.copy(alpha = 0.9f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
         if (isMilestone(e, today)) {
             Text(stringResource(R.string.milestone), color = p.onAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
         }
@@ -1049,7 +1074,7 @@ fun EntryRow(e: Entry, p: Palette, today: LocalDate, modifier: Modifier = Modifi
             verticalArrangement = Arrangement.Center
         ) {
             Text(next.format(DateTimeFormatter.ofPattern("MMM", Locale.getDefault())).uppercase(),
-                color = UiColor(0xFFFFF9F4),
+                color = p.onAccent,
                 fontSize = 11.sp
             )
             Text(next.dayOfMonth.toString(), color = p.onAccent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -1066,7 +1091,7 @@ fun EntryRow(e: Entry, p: Palette, today: LocalDate, modifier: Modifier = Modifi
             )
         }
         Text(countdown(days, ctx),
-            color = if (isToday) p.accent else p.highlight,
+            color = p.highlight,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1
@@ -1094,7 +1119,7 @@ fun OverviewPage(all: List<Entry>, p: Palette, today: LocalDate, greeting: Strin
                         "birthday" to R.string.filter_birthdays,
                         "anniversary" to R.string.filter_anniversaries
                     ).forEach { (k, id) ->
-                        FilterChip(selected = kind == k, onClick = { kind = k }, label = { Text(stringResource(id)) })
+                        FilterChip(colors = chipColors(p), selected = kind == k, onClick = { kind = k }, label = { Text(stringResource(id)) })
                     }
                 }
             }
@@ -1305,12 +1330,12 @@ fun EditDialog(
 
                 Text(stringResource(R.string.field_type), color = p.muted, fontSize = 13.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
+                    FilterChip(colors = chipColors(p), 
                         selected = kind == "birthday",
                         onClick = { kind = "birthday" },
                         label = { Text(stringResource(R.string.type_birthday)) }
                     )
-                    FilterChip(
+                    FilterChip(colors = chipColors(p), 
                         selected = kind == "anniversary",
                         onClick = { kind = "anniversary" },
                         label = { Text(stringResource(R.string.type_anniversary)) }
@@ -1328,7 +1353,7 @@ fun EditDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf(0, 1, 3, 7, 14).forEach { d ->
-                        FilterChip(
+                        FilterChip(colors = chipColors(p), 
                             selected = remind == d,
                             onClick = { remind = d },
                             label = { Text(remindLabel(d, ctx)) }
@@ -1503,6 +1528,50 @@ fun SettingsGroup(p: Palette, content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
+fun ThemePreview(p: Palette, swatch: Palette, selected: Boolean, labelRes: Int, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        Modifier
+            .width(96.dp)
+            .clip(shape)
+            .clickable { onClick() },
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(92.dp)
+                .clip(shape)
+                .background(swatch.bg)
+                .border(if (selected) 2.dp else 1.dp, if (selected) swatch.accent else swatch.line, shape)
+                .padding(10.dp)
+        ) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(swatch.card)
+                    .padding(8.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Box(Modifier.fillMaxWidth(0.7f).height(14.dp).clip(RoundedCornerShape(7.dp)).background(swatch.accent))
+                Box(Modifier.fillMaxWidth(0.5f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(swatch.muted))
+                Box(Modifier.fillMaxWidth(0.85f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(swatch.line))
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            stringResource(labelRes),
+            color = if (selected) p.ink else p.muted,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
 fun SettingsMain(
     p: Palette,
     defaultView: Int,
@@ -1590,13 +1659,13 @@ fun SettingsMain(
                 Text(stringResource(R.string.default_view), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 ChipRow {
                     listOf(R.string.tab_overview, R.string.tab_dates, R.string.tab_calendar).forEachIndexed { i, id ->
-                        FilterChip(selected = defaultView == i, onClick = { onView(i) }, label = { Text(stringResource(id)) })
+                        FilterChip(colors = chipColors(p), selected = defaultView == i, onClick = { onView(i) }, label = { Text(stringResource(id)) })
                     }
                 }
                 Text(stringResource(R.string.default_remind), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 ChipRow {
                     listOf(0, 1, 3, 7, 14).forEach { d ->
-                        FilterChip(selected = defaultRemind == d, onClick = { onRemind(d) }, label = { Text(remindLabel(d, ctx)) })
+                        FilterChip(colors = chipColors(p), selected = defaultRemind == d, onClick = { onRemind(d) }, label = { Text(remindLabel(d, ctx)) })
                     }
                 }
             }
@@ -1611,18 +1680,17 @@ fun SettingsMain(
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Medium
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     themeKeys().forEach { key ->
-                        val swatch = paletteFor(key, ctx)
-                        val selected = key == themeKey
-                        Box(
-                            Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(swatch.bg)
-                                .border(if (selected) 3.dp else 1.dp, if (selected) p.accent else p.line, CircleShape)
-                                .clickable { onTheme(key) }
-                        )
+                        ThemePreview(
+                            p = p,
+                            swatch = paletteFor(key, ctx),
+                            selected = key == themeKey,
+                            labelRes = themeNameRes(key)
+                        ) { onTheme(key) }
                     }
                 }
             }
@@ -1650,7 +1718,7 @@ fun SettingsMain(
             Column(Modifier.padding(16.dp)) {
                 ChipRow {
                     LANG_TAGS.forEachIndexed { i, tag ->
-                        FilterChip(selected = lang == tag, onClick = { onLang(tag) }, label = { Text(LANG_NAMES[i]) })
+                        FilterChip(colors = chipColors(p), selected = lang == tag, onClick = { onLang(tag) }, label = { Text(LANG_NAMES[i]) })
                     }
                 }
             }

@@ -24,10 +24,8 @@
             android:id="@+id/widget_kicker"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textAllCaps="true"
             android:textSize="11sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.12" />
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_count"
@@ -46,14 +44,11 @@
             android:ellipsize="end"
             android:textSize="13sp" />
 
-        <Space
-            android:layout_width="match_parent"
-            android:layout_height="10dp" />
-
         <LinearLayout
             android:id="@+id/widget_r1"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
             android:orientation="horizontal"
             android:paddingBottom="3dp">
             <TextView
