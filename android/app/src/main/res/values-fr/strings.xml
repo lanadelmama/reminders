@@ -119,4 +119,13 @@
     <string name="settings_privacy">Confidentialité</string>
     <string name="profile_add_hint">Ajoutez votre prénom et votre date de naissance</string>
     <string name="version_label">Version</string>
+    <string name="theme_wallpaper">Fond d’écran</string>
+    <string name="milestone">Étape clé</string>
+    <string name="notif_milestone_text">Une belle étape. Faites-lui une journée spéciale.</string>
+    <string name="search_hint">Rechercher</string>
+    <string name="search_none">Aucun résultat</string>
+    <string name="field_notes">Idées cadeaux et notes</string>
+    <string name="widget_desc">Vos prochains anniversaires et dates</string>
+    <string name="widget_empty">Ajoutez votre première date</string>
+    <string name="about_promise">Pas de compte, pas de publicité, pas de suivi et aucun accès à internet. Tout reste sur votre téléphone.</string>
 </resources>

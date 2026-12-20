@@ -12,7 +12,8 @@ data class Entry(
     val type: String,
     val date: String,
     val remind: Int,
-    val rel: String
+    val rel: String,
+    val notes: String = ""
 ) {
     fun next(today: LocalDate): LocalDate = nextOccurrence(LocalDate.parse(date), today)
 
@@ -27,6 +28,7 @@ data class Entry(
         .put("date", date)
         .put("remind", remind)
         .put("rel", rel)
+        .put("notes", notes)
 
     companion object {
         fun fromJson(o: JSONObject): Entry = Entry(
@@ -35,7 +37,8 @@ data class Entry(
             type = o.optString("type", "birthday"),
             date = o.optString("date", ""),
             remind = o.optInt("remind", 3),
-            rel = o.optString("rel", "")
+            rel = o.optString("rel", ""),
+            notes = o.optString("notes", "")
         )
     }
 }

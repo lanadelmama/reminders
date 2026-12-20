@@ -2,6 +2,22 @@
 
 package pink.yussp.dates
 
+import androidx.compose.material.icons.filled.Search
+
+import androidx.compose.runtime.saveable.rememberSaveable
+
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+
+import androidx.compose.ui.platform.LocalHapticFeedback
+
+import androidx.compose.material3.dynamicDarkColorScheme
+
+import androidx.compose.material3.dynamicLightColorScheme
+
+import android.content.res.Configuration
+
+import android.os.Build
+
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -181,12 +197,15 @@ data class Palette(
     val accent: UiColor,
     val highlight: UiColor,
     val line: UiColor,
-    val today: UiColor
+    val today: UiColor,
+    val onAccent: UiColor = UiColor.White
 )
 
 private fun c(v: Long): UiColor = UiColor(0xFF000000L or v)
 
 val THEME_KEYS = listOf("cream", "wine", "midnight", "forest", "lavender", "noir")
+
+fun themeKeys(): List<String> = if (Build.VERSION.SDK_INT >= 31) THEME_KEYS + "wallpaper" else THEME_KEYS
 
 fun themeNameRes(key: String): Int = when (key) {
     "wine" -> R.string.theme_wine
@@ -194,16 +213,39 @@ fun themeNameRes(key: String): Int = when (key) {
     "forest" -> R.string.theme_forest
     "lavender" -> R.string.theme_lavender
     "noir" -> R.string.theme_noir
+    "wallpaper" -> R.string.theme_wallpaper
     else -> R.string.theme_cream
 }
 
-fun paletteFor(key: String): Palette = when (key) {
-    "wine" -> Palette(c(0x1a1214), c(0x2a1f22), c(0xffffff), c(0xb59ea3), c(0x8b1e33), c(0xe8a2ab), c(0x3a2d30), c(0x4a1d26))
-    "midnight" -> Palette(c(0x0f1626), c(0x1a2438), c(0xeef2ff), c(0x8fa0c2), c(0x3d5fd9), c(0x9bb8ff), c(0x2a3654), c(0x22304d))
-    "forest" -> Palette(c(0xecf2ea), c(0xf8fbf6), c(0x203025), c(0x6d7f70), c(0x3f7d57), c(0x3f6b4a), c(0xd6e2d3), c(0xdcebd9))
-    "lavender" -> Palette(c(0xf4f0fa), c(0xfdfbff), c(0x2e2640), c(0x7d7291), c(0x8a5bd1), c(0x7b4fb3), c(0xe2d9f0), c(0xebe1f8))
-    "noir" -> Palette(c(0x121212), c(0x1e1e1e), c(0xf2f2f2), c(0x9a9a9a), c(0x3a3a3a), c(0xd4d4d4), c(0x2e2e2e), c(0x2a2a2a))
-    else -> Palette(c(0xf7f1e8), c(0xfffaf3), c(0x3a2e28), c(0x8c7b70), c(0xc2614f), c(0xa84b44), c(0xeadfd2), c(0xf6e2d2))
+fun paletteFor(key: String, ctx: Context): Palette {
+    if (key == "wallpaper" && Build.VERSION.SDK_INT >= 31) {
+        val night = (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val s = if (night) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
+        return Palette(
+            bg = s.background,
+            card = s.surfaceContainerHigh,
+            ink = s.onSurface,
+            muted = s.onSurfaceVariant,
+            accent = s.primary,
+            highlight = s.primary,
+            line = s.outlineVariant,
+            today = s.secondaryContainer,
+            onAccent = s.onPrimary
+        )
+    }
+    return fixedPalette(key)
+}
+
+// Every fixed theme keeps body text at 4.5:1 or better, and the onAccent colour on
+// the accent at 4.5:1 or better, so labels on coloured surfaces stay readable.
+private fun fixedPalette(key: String): Palette = when (key) {
+    "wine" -> Palette(c(0x1B1316), c(0x261B1F), c(0xF5EEF0), c(0xAE9AA0), c(0xA3294A), c(0xF2AFBC), c(0x3B2A31), c(0x3B2129), UiColor.White)
+    "midnight" -> Palette(c(0x0E1424), c(0x172036), c(0xE9EEFB), c(0x9AA6C4), c(0x3557C9), c(0xA9C1FF), c(0x2A3652), c(0x1F2C4B), UiColor.White)
+    "forest" -> Palette(c(0xEEF3EC), c(0xF8FBF6), c(0x1F2D22), c(0x5E6E61), c(0x2F6B48), c(0x2F6B48), c(0xD3DFD0), c(0xDCEADA), UiColor.White)
+    "lavender" -> Palette(c(0xF3EFF8), c(0xFCFAFF), c(0x2A2338), c(0x6B6080), c(0x6A44B0), c(0x6A44B0), c(0xDDD3EC), c(0xE7DDF6), UiColor.White)
+    "noir" -> Palette(c(0x101010), c(0x1C1C1C), c(0xF2F2F2), c(0xA0A0A0), c(0xE6E6E6), c(0xE6E6E6), c(0x303030), c(0x2E2E2E), c(0x101010))
+    else -> Palette(c(0xF6F1EA), c(0xFFFBF6), c(0x2B2320), c(0x6E625B), c(0xB4553F), c(0x9A4632), c(0xE6DCD0), c(0xF2E2D4), UiColor.White)
 }
 
 fun schemeFor(p: Palette): ColorScheme {
@@ -254,6 +296,15 @@ fun prettyDate(iso: String): String =
 fun matchesDay(e: Entry, day: LocalDate): Boolean {
     val base = runCatching { LocalDate.parse(e.date) }.getOrNull() ?: return false
     return base.monthValue == day.monthValue && base.dayOfMonth == day.dayOfMonth
+}
+
+private val BIRTHDAY_MILESTONES = setOf(1, 18, 21, 25, 30, 40, 50, 60, 70, 75, 80, 90, 100)
+private val ANNIVERSARY_MILESTONES = setOf(1, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75)
+
+// True when this occurrence is a round number: a landmark birthday or anniversary.
+fun isMilestone(e: Entry, today: LocalDate): Boolean {
+    val years = e.yearsAt(today)
+    return if (e.type == "anniversary") years in ANNIVERSARY_MILESTONES else years in BIRTHDAY_MILESTONES
 }
 
 fun canUseLock(ctx: Context): Boolean =
@@ -309,7 +360,7 @@ fun DatesRoot(activity: AppCompatActivity) {
         val text = runCatching { ctx.assets.open("whats-new.txt").bufferedReader().use { it.readText() } }.getOrDefault("")
         text.substringAfter("## ", "").substringAfter('\n', "").substringBefore("\n## ").trim()
     }
-    val p = remember(themeKey) { paletteFor(themeKey) }
+    val p = remember(themeKey) { paletteFor(themeKey, ctx) }
     val today = remember { LocalDate.now() }
     val currentLang = AppCompatDelegate.getApplicationLocales().toLanguageTags().substringBefore('-')
         .ifEmpty { Locale.getDefault().language }
@@ -318,6 +369,7 @@ fun DatesRoot(activity: AppCompatActivity) {
     fun persist(list: List<Entry>) {
         entries = list
         Store.save(ctx, list)
+        DatesWidget.updateAll(ctx)
     }
 
     fun removeWithUndo(toRemove: List<Entry>, message: String) {
@@ -592,6 +644,12 @@ fun DatesRoot(activity: AppCompatActivity) {
                             NavRow(stringResource(R.string.website), p) {
                                 ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(WEBSITE_URL)))
                             }
+                            Text(
+                                stringResource(R.string.about_promise),
+                                color = p.ink,
+                                fontSize = 14.sp,
+                                modifier = Modifier.padding(top = 12.dp)
+                            )
                             Text(stringResource(R.string.created_by),
                                 color = p.muted,
                                 fontSize = 14.sp,
@@ -788,6 +846,7 @@ fun sortByDays(list: List<Entry>, today: LocalDate): List<Entry> =
 
 @Composable
 fun TabBar(p: Palette, pagerState: PagerState, onSelect: (Int) -> Unit, onSettings: () -> Unit, modifier: Modifier) {
+    val haptic = LocalHapticFeedback.current
     val icons = listOf(Icons.Filled.Home, Icons.Filled.List, Icons.Filled.DateRange)
     val names = listOf(R.string.tab_overview, R.string.tab_dates, R.string.tab_calendar)
     BoxWithConstraints(
@@ -823,13 +882,16 @@ fun TabBar(p: Palette, pagerState: PagerState, onSelect: (Int) -> Unit, onSettin
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(50))
-                                .clickable { onSelect(i) },
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelect(i)
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 icon,
                                 contentDescription = name,
-                                tint = if (pagerState.currentPage == i) UiColor.White else p.ink,
+                                tint = if (pagerState.currentPage == i) p.onAccent else p.ink,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
@@ -866,7 +928,7 @@ fun TabItem(label: String, active: Boolean, p: Palette, modifier: Modifier, onCl
         contentAlignment = Alignment.Center
     ) {
         Text(label,
-            color = if (active) UiColor.White else p.ink,
+            color = if (active) p.onAccent else p.ink,
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
@@ -942,8 +1004,11 @@ fun Hero(e: Entry, p: Palette, today: LocalDate, onClick: () -> Unit) {
             .padding(20.dp)
     ) {
         Text(stringResource(R.string.next_up), color = UiColor(0xFFFFF9F4), fontSize = 13.sp)
-        Text(countdown(days, ctx), color = UiColor.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+        Text(countdown(days, ctx), color = p.onAccent, fontSize = 34.sp, fontWeight = FontWeight.Bold)
         Text("${e.name} · ${typeLabel(e, ctx)}", color = UiColor(0xFFFFF1EA), fontSize = 14.sp)
+        if (isMilestone(e, today)) {
+            Text(stringResource(R.string.milestone), color = p.onAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+        }
     }
 }
 
@@ -978,11 +1043,18 @@ fun EntryRow(e: Entry, p: Palette, today: LocalDate, modifier: Modifier = Modifi
                 color = UiColor(0xFFFFF9F4),
                 fontSize = 11.sp
             )
-            Text(next.dayOfMonth.toString(), color = UiColor.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(next.dayOfMonth.toString(), color = p.onAccent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.weight(1f)) {
             Text(e.name, color = p.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(metaLine(e, today, ctx), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val milestone = isMilestone(e, today)
+            Text(
+                if (milestone) metaLine(e, today, ctx) + " · " + stringResource(R.string.milestone) else metaLine(e, today, ctx),
+                color = if (milestone) p.accent else p.muted,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         Text(countdown(days, ctx),
             color = if (isToday) p.accent else p.highlight,
@@ -1041,7 +1113,15 @@ fun OverviewPage(all: List<Entry>, p: Palette, today: LocalDate, greeting: Strin
 
 @Composable
 fun DatesPage(all: List<Entry>, p: Palette, today: LocalDate, onAdd: () -> Unit, onOpen: (Entry) -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
     val sorted = remember(all, today) { sortByDays(all, today) }
+    val shown = remember(sorted, query) {
+        val q = query.trim()
+        if (q.isEmpty()) sorted else sorted.filter { it.name.contains(q, ignoreCase = true) }
+    }
+    val groups = remember(shown, today) {
+        shown.groupBy { e -> e.next(today).let { YearMonth.of(it.year, it.month) } }.toList()
+    }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp)
@@ -1050,8 +1130,35 @@ fun DatesPage(all: List<Entry>, p: Palette, today: LocalDate, onAdd: () -> Unit,
         if (sorted.isEmpty()) {
             item { EmptyState(p) }
         } else {
-            item { SectionLabel(stringResource(R.string.section_all), p) }
-            items(sorted, key = { it.id }) { e -> EntryRow(e, p, today) { onOpen(e) } }
+            item {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    shape = RoundedCornerShape(50),
+                    placeholder = { Text(stringResource(R.string.search_hint)) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                )
+            }
+            if (shown.isEmpty()) {
+                item {
+                    Text(
+                        stringResource(R.string.search_none),
+                        color = p.muted,
+                        fontSize = 14.sp,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+            groups.forEach { (month, list) ->
+                item(key = "month-$month") {
+                    val label = month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))
+                    SectionLabel(label.replaceFirstChar { it.uppercase() }, p)
+                }
+                items(list, key = { it.id }) { e -> EntryRow(e, p, today) { onOpen(e) } }
+            }
         }
     }
 }
@@ -1168,6 +1275,7 @@ fun EditDialog(
     var date by remember { mutableStateOf(existing?.date ?: LocalDate.now().toString()) }
     var remind by remember { mutableStateOf(existing?.remind ?: defaultRemind) }
     var rel by remember { mutableStateOf(existing?.rel ?: "") }
+    var notes by remember { mutableStateOf(existing?.notes ?: "") }
     var showPicker by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -1227,6 +1335,15 @@ fun EditDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                Text(stringResource(R.string.field_notes), color = p.muted, fontSize = 13.sp)
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    minLines = 3,
+                    maxLines = 6,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
                 if (existing != null) {
                     TextButton(onClick = onDelete, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.delete), color = p.accent)
@@ -1245,7 +1362,8 @@ fun EditDialog(
                             type = kind,
                             date = date,
                             remind = remind,
-                            rel = rel.trim()
+                            rel = rel.trim(),
+                            notes = notes.trim()
                         )
                     )
                 }
@@ -1434,7 +1552,7 @@ fun SettingsMain(
                 ) {
                     Text(
                         name?.first()?.uppercaseChar()?.toString() ?: "?",
-                        color = UiColor.White,
+                        color = p.onAccent,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -1485,8 +1603,8 @@ fun SettingsMain(
                     fontWeight = FontWeight.Medium
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    THEME_KEYS.forEach { key ->
-                        val swatch = paletteFor(key)
+                    themeKeys().forEach { key ->
+                        val swatch = paletteFor(key, ctx)
                         val selected = key == themeKey
                         Box(
                             Modifier

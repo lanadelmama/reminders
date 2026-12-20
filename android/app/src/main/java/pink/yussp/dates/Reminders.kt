@@ -111,7 +111,8 @@ class CheckWorker(context: Context, params: WorkerParameters) : Worker(context, 
                     if (anniversary) R.string.notif_today_anniv else R.string.notif_today_birthday,
                     e.name
                 )
-                Reminders.notify(ctx, title, ctx.getString(R.string.notif_today_text), "${e.id}-day".hashCode(), e.id)
+                val text = if (isMilestone(e, today)) ctx.getString(R.string.notif_milestone_text) else ctx.getString(R.string.notif_today_text)
+                Reminders.notify(ctx, title, text, "${e.id}-day".hashCode(), e.id)
             } else if (e.remind > 0 && days == e.remind.toLong()) {
                 val title = ctx.getString(
                     if (anniversary) R.string.notif_soon_anniv else R.string.notif_soon_birthday,
@@ -121,6 +122,7 @@ class CheckWorker(context: Context, params: WorkerParameters) : Worker(context, 
                 Reminders.notify(ctx, title, text, "${e.id}-soon".hashCode(), e.id)
             }
         }
+        DatesWidget.updateAll(ctx)
         return ListenableWorker.Result.success()
     }
 }

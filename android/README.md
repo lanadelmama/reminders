@@ -25,3 +25,16 @@ To build on a computer with Android Studio, open the folder and run `gradle :app
 ## License
 
 MIT. See LICENSE.
+
+## Why Dates is different
+
+- **No account.** Nothing to sign up for.
+- **No ads and no tracking.** There are no analytics or advertising libraries.
+- **No internet access.** The app does not request the internet permission, so it cannot send your data anywhere.
+- **Your data stays on your phone**, in a file the app owns. Export a backup whenever you like.
+- **Fully open source** under the MIT licence, so anyone can read, check or change the code.
+
+## F-Droid
+
+Dates is built to be published on [F-Droid](https://f-droid.org), the catalogue of free and open source Android apps. Builds are reproducible from this repository, and the signed release APK is attached to each GitHub release.
+

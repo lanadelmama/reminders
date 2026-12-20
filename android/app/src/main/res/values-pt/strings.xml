@@ -119,4 +119,13 @@
     <string name="settings_privacy">Privacidade</string>
     <string name="profile_add_hint">Adicione seu nome e aniversário</string>
     <string name="version_label">Versão</string>
+    <string name="theme_wallpaper">Papel de parede</string>
+    <string name="milestone">Marco</string>
+    <string name="notif_milestone_text">Um marco especial. Faça deste dia um dia inesquecível.</string>
+    <string name="search_hint">Pesquisar</string>
+    <string name="search_none">Nenhum resultado</string>
+    <string name="field_notes">Ideias de presente e notas</string>
+    <string name="widget_desc">Seus próximos aniversários e datas</string>
+    <string name="widget_empty">Adicione sua primeira data</string>
+    <string name="about_promise">Sem conta, sem anúncios, sem rastreamento e sem acesso à internet. Tudo fica no seu celular.</string>
 </resources>

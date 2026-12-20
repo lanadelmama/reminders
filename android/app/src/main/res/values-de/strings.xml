@@ -119,4 +119,13 @@
     <string name="settings_privacy">Datenschutz</string>
     <string name="profile_add_hint">Name und Geburtstag hinzufügen</string>
     <string name="version_label">Version</string>
+    <string name="theme_wallpaper">Hintergrund</string>
+    <string name="milestone">Meilenstein</string>
+    <string name="notif_milestone_text">Ein besonderer Tag. Macht ihn unvergesslich.</string>
+    <string name="search_hint">Suchen</string>
+    <string name="search_none">Keine Treffer</string>
+    <string name="field_notes">Geschenkideen und Notizen</string>
+    <string name="widget_desc">Deine nächsten Geburtstage und Jubiläen</string>
+    <string name="widget_empty">Füge dein erstes Datum hinzu</string>
+    <string name="about_promise">Kein Konto, keine Werbung, kein Tracking und kein Internetzugriff. Alles bleibt auf deinem Telefon.</string>
 </resources>
